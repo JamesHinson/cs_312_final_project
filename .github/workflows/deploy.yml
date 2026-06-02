@@ -1,0 +1,137 @@
+name: Deploy Minecraft Server
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:  # Allow manual runs from the Actions tab
+
+jobs:
+  deploy:
+    name: Provision and Configure
+    runs-on: ubuntu-latest
+
+    env:
+      AWS_ACCESS_KEY_ID:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN:     ${{ secrets.AWS_SESSION_TOKEN }}
+      AWS_DEFAULT_REGION:    ${{ secrets.AWS_REGION }}
+      TF_VAR_aws_region:     ${{ secrets.AWS_REGION }}
+      TF_VAR_ssh_allowed_cidr: "0.0.0.0/0"
+
+    steps:
+      # ── Checkout ────────────────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── SSH Key ─────────────────────────────────────────────────────────────
+      - name: Write SSH key pair
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/minecraft_key
+          echo "${{ secrets.SSH_PUBLIC_KEY }}"  > ~/.ssh/minecraft_key.pub
+          chmod 600 ~/.ssh/minecraft_key
+          chmod 644 ~/.ssh/minecraft_key.pub
+
+      # ── Tools ───────────────────────────────────────────────────────────────
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.8.5"
+
+      - name: Install Ansible
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ansible nmap
+
+      # ── terraform.tfvars ────────────────────────────────────────────────────
+      - name: Write terraform.tfvars
+        run: |
+          cat > terraform/terraform.tfvars <<EOF
+          aws_region        = "${{ secrets.AWS_REGION }}"
+          project_name      = "minecraft"
+          instance_type     = "t3.small"
+          public_key_path   = "~/.ssh/minecraft_key.pub"
+          ssh_allowed_cidr  = "0.0.0.0/0"
+          minecraft_version = "1.21.4"
+          EOF
+
+      # ── Terraform ───────────────────────────────────────────────────────────
+      - name: Terraform Init
+        working-directory: terraform
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        working-directory: terraform
+        run: terraform validate
+
+      - name: Terraform Plan
+        working-directory: terraform
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Terraform Apply
+        working-directory: terraform
+        run: terraform apply -input=false tfplan
+
+      - name: Capture instance IP
+        id: ip
+        working-directory: terraform
+        run: |
+          IP=$(terraform output -raw instance_public_ip)
+          echo "instance_ip=${IP}" >> "$GITHUB_OUTPUT"
+          echo "[+] Minecraft server IP: ${IP}"
+
+      # ── Wait for SSH ─────────────────────────────────────────────────────────
+      - name: Wait for SSH availability
+        env:
+          INSTANCE_IP: ${{ steps.ip.outputs.instance_ip }}
+        run: |
+          echo "[*] Waiting for SSH on ${INSTANCE_IP}..."
+          for i in $(seq 1 30); do
+            if ssh -o StrictHostKeyChecking=no -o ConnectTimeout=5 \
+                 -i ~/.ssh/minecraft_key "ubuntu@${INSTANCE_IP}" "exit" 2>/dev/null; then
+              echo "[+] SSH is available."
+              exit 0
+            fi
+            echo "    Attempt ${i}/30 - retrying in 10s..."
+            sleep 10
+          done
+          echo "[!] SSH never became available."
+          exit 1
+
+      # ── Ansible Inventory ───────────────────────────────────────────────────
+      - name: Generate Ansible inventory
+        env:
+          INSTANCE_IP: ${{ steps.ip.outputs.instance_ip }}
+          SSH_KEY_PATH: ~/.ssh/minecraft_key
+        run: bash scripts/generate_inventory.sh
+
+      # ── Ansible Playbook ────────────────────────────────────────────────────
+      - name: Run Ansible playbook
+        env:
+          INSTANCE_IP: ${{ steps.ip.outputs.instance_ip }}
+        run: |
+          ansible-playbook \
+            -i ansible/inventory/hosts.ini \
+            ansible/playbook.yml \
+            --private-key=~/.ssh/minecraft_key
+
+      # ── Verify ──────────────────────────────────────────────────────────────
+      - name: Wait for Minecraft to start
+        run: sleep 45
+
+      - name: nmap verification
+        env:
+          INSTANCE_IP: ${{ steps.ip.outputs.instance_ip }}
+        run: |
+          nmap -sV -Pn -p T:25565 "${INSTANCE_IP}"
+
+      - name: Print connection info
+        env:
+          INSTANCE_IP: ${{ steps.ip.outputs.instance_ip }}
+        run: |
+          echo ""
+          echo "╔══════════════════════════════════════════╗"
+          echo "  Minecraft server ready!"
+          echo "  Connect at: ${INSTANCE_IP}:25565"
+          echo "╚══════════════════════════════════════════╝"

@@ -1,0 +1,14 @@
+---
+- name: Configure Minecraft Server
+  hosts: minecraft
+  become: true
+  vars:
+    minecraft_version: "1.21.4"
+    minecraft_user: "minecraft"
+    minecraft_dir: "/opt/minecraft"
+    minecraft_jar: "server.jar"
+    java_heap_min: "1G"
+    java_heap_max: "2G"
+
+  roles:
+    - minecraft

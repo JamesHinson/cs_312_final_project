@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  systemd:
+    daemon_reload: true
+
+- name: Restart minecraft
+  systemd:
+    name: minecraft
+    state: restarted

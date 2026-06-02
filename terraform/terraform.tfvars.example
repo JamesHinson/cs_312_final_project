@@ -1,0 +1,9 @@
+# Copy this file to terraform.tfvars and fill in your values.
+# Do NOT commit terraform.tfvars to version control.
+
+aws_region        = "us-east-1"
+project_name      = "minecraft"
+instance_type     = "t3.small"
+public_key_path   = "~/.ssh/minecraft_key.pub"
+ssh_allowed_cidr  = "YOUR_IP/32"   # e.g. "203.0.113.42/32"
+minecraft_version = "1.21.4"

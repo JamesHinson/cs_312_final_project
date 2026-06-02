@@ -1,0 +1,38 @@
+[Unit]
+Description=Minecraft Java Edition Server {{ minecraft_version }}
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ minecraft_user }}
+WorkingDirectory={{ minecraft_dir }}
+
+# Start the server
+ExecStart=/usr/bin/java \
+  -Xms{{ java_heap_min }} \
+  -Xmx{{ java_heap_max }} \
+  -XX:+UseG1GC \
+  -XX:+ParallelRefProcEnabled \
+  -XX:MaxGCPauseMillis=200 \
+  -jar {{ minecraft_dir }}/{{ minecraft_jar }} \
+  --nogui
+
+# Graceful shutdown: send 'stop' command to the server's stdin, then wait up to 60s
+ExecStop=/bin/sh -c 'kill -SIGTERM $MAINPID'
+TimeoutStopSec=60
+KillSignal=SIGTERM
+KillMode=process
+SendSIGKILL=yes
+
+# Restart on failure (covers unexpected crashes)
+Restart=on-failure
+RestartSec=30
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=minecraft
+
+[Install]
+WantedBy=multi-user.target
