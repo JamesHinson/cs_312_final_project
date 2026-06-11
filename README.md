@@ -51,32 +51,32 @@ The previous sysadmin's server did not shut down properly. This implementation f
 ## Architecture
 
 ```
-┌──────────────────────────────────────────────────────────┐
-│  AWS Region (us-east-1)                                  │
-│                                                          │
+┌─────────────────────────────────────────────────────────┐
+│  AWS Region (us-east-1)                                 │
+│                                                         │
 │  ┌─────────────────────────────────────────────────┐    │
 │  │  VPC  10.0.0.0/16                               │    │
-│  │                                                  │    │
+│  │                                                 │    │
 │  │  ┌───────────────────────────────────────────┐  │    │
 │  │  │  Public Subnet  10.0.1.0/24               │  │    │
-│  │  │                                            │  │    │
+│  │  │                                           │  │    │
 │  │  │  ┌─────────────────────────────────────┐  │  │    │
 │  │  │  │  EC2 t3.small (Ubuntu 24.04 LTS)    │  │  │    │
 │  │  │  │  Elastic IP ──► :25565 (Minecraft)  │  │  │    │
-│  │  │  │                 :22    (SSH)         │  │  │    │
+│  │  │  │                 :22    (SSH)        │  │  │    │
 │  │  │  └─────────────────────────────────────┘  │  │    │
 │  │  └───────────────────────────────────────────┘  │    │
-│  │               │                                  │    │
-│  │  Internet Gateway                                │    │
+│  │               │                                 │    │
+│  │  Internet Gateway                               │    │
 │  └─────────────────────────────────────────────────┘    │
-└──────────────────────────────────────────────────────────┘
+└─────────────────────────────────────────────────────────┘
 
 Pipeline Stages:
-  [1] terraform init / plan / apply   →  Provision VPC, EC2, EIP
-  [2] Wait for SSH                    →  Poll until instance is reachable
-  [3] generate_inventory.sh           →  Write Ansible hosts.ini from TF output
-  [4] ansible-playbook                →  Install Java 21, deploy MC server + systemd
-  [5] nmap -sV -Pn -p T:25565 <ip>   →  Verify server is listening
+  [1] terraform init / plan / apply  ->  Provision VPC, EC2, EIP
+  [2] Wait for SSH                   ->  Poll until instance is reachable
+  [3] generate_inventory.sh          ->  Write Ansible hosts.ini from TF output
+  [4] ansible-playbook               ->  Install Java 21, deploy MC server + systemd
+  [5] nmap -sV -Pn -p T:25565 <ip>   ->  Verify server is listening
 ```
 
 ---
@@ -144,7 +144,7 @@ aws_region        = "us-east-1"
 project_name      = "minecraft"
 instance_type     = "t3.small"
 public_key_path   = "~/.ssh/minecraft_key.pub"
-ssh_allowed_cidr  = "YOUR_IP/32"   # Find yours: curl ifconfig.me
+ssh_allowed_cidr  = "YOUR_IP/32"   # Find yours: curl ifconfig.me or ip a
 minecraft_version = "1.21.4"
 ```
 
@@ -192,8 +192,8 @@ minecraft-server/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/minecraft-server.git
-cd minecraft-server
+git clone https://github.com/JamesHinson/cs_312_final_project.git
+cd cs_312_final_project
 ```
 
 ### 2. Generate SSH Keys
